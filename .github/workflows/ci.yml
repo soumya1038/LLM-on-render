@@ -1,0 +1,103 @@
+name: CI/CD Pipeline
+
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  build-stt:
+    name: Build STT Service
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v3
+      
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v2
+      
+      - name: Build STT Docker image
+        run: |
+          docker build -f services/stt-service/Dockerfile \
+            --build-arg BUILDKIT_INLINE_CACHE=1 \
+            -t stt-service:${{ github.sha }} \
+            .
+      
+      - name: Test STT image
+        run: |
+          docker run -d --name stt-test \
+            -e X_API_KEY=test-key \
+            -e MODEL_NAME=tiny \
+            -p 8080:8080 \
+            stt-service:${{ github.sha }}
+          
+          # Wait for service to be ready
+          sleep 30
+          
+          # Health check
+          curl -f http://localhost:8080/health || exit 1
+          
+          docker stop stt-test
+
+  build-tts:
+    name: Build TTS Service
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v3
+      
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v2
+      
+      - name: Build TTS Docker image
+        run: |
+          docker build -f services/tts-service/Dockerfile \
+            --build-arg BUILDKIT_INLINE_CACHE=1 \
+            -t tts-service:${{ github.sha }} \
+            .
+      
+      - name: Test TTS image
+        run: |
+          docker run -d --name tts-test \
+            -e X_API_KEY=test-key \
+            -p 8080:8080 \
+            tts-service:${{ github.sha }}
+          
+          # Wait for service to be ready
+          sleep 45
+          
+          # Health check
+          curl -f http://localhost:8080/health || exit 1
+          
+          docker stop tts-test
+
+  lint:
+    name: Lint Python Code
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v3
+      
+      - name: Set up Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: '3.11'
+      
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install flake8
+      
+      - name: Lint STT service
+        run: |
+          flake8 services/stt-service/app --count --select=E9,F63,F7,F82 --show-source --statistics
+          flake8 services/stt-service/app --count --exit-zero --max-complexity=10 --max-line-length=127 --statistics
+      
+      - name: Lint TTS service
+        run: |
+          flake8 services/tts-service/app --count --select=E9,F63,F7,F82 --show-source --statistics
+          flake8 services/tts-service/app --count --exit-zero --max-complexity=10 --max-line-length=127 --statistics

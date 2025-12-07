@@ -1,0 +1,14 @@
+services:
+  - type: web
+    name: stt-service
+    env: docker
+    rootDir: services/stt-service
+    plan: starter
+    healthCheckPath: /health
+    envVars:
+      - key: X_API_KEY
+        generateValue: true
+      - key: MODEL_NAME
+        value: base
+      - key: PORT
+        value: 8080

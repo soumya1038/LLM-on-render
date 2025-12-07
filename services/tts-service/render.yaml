@@ -1,0 +1,14 @@
+services:
+  - type: web
+    name: tts-service
+    env: docker
+    rootDir: services/tts-service
+    plan: starter
+    healthCheckPath: /health
+    envVars:
+      - key: X_API_KEY
+        generateValue: true
+      - key: MODEL_NAME
+        value: tts_models/en/ljspeech/glow-tts
+      - key: PORT
+        value: 8080
